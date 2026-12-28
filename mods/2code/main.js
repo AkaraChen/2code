@@ -56,22 +56,34 @@ export default class TwoCode extends View {
     const p = props() ?? {};
     const Part = PARTS[p.part];
     this.part = Part ? new Part() : new Missing(p.part);
-    this.part.init?.(p, cx);
-    // Key commands ("2code.<name>" in keys.json) reach the shown copies; each
-    // part handles the ones it knows (see COMMANDS in its class).
-    if (this.part.command) cx.spawn(async (cx) => {
-      for (;;) {
-        const name = await nextCommand();
-        if (this.part.constructor.COMMANDS?.includes(name)) this.part.command(name, cx);
-      }
-    });
+    const start = (cx) => {
+      this.part.init?.(p, cx);
+      this.ready = true;
+      // Key commands ("2code.<name>" in keys.json) reach the shown copies; each
+      // part handles the ones it knows (see COMMANDS in its class).
+      if (this.part.command) cx.spawn(async (cx) => {
+        for (;;) {
+          const name = await nextCommand();
+          if (this.part.constructor.COMMANDS?.includes(name)) this.part.command(name, cx);
+        }
+      });
+    };
+    // Overlays opened from a closing popup would otherwise have their init
+    // host calls cancelled when that popup closes; start from our own timer.
+    if (p.overlay) {
+      this.ready = false;
+      cx.timer.after(0, (cx) => { start(cx); cx.notify(); });
+    } else {
+      start(cx);
+    }
   }
 
   render(cx) {
+    if (!this.ready) return div();
     return this.part.render(cx);
   }
 
   async close(cx) {
-    await this.part.close?.(cx);
+    if (this.ready) await this.part.close?.(cx);
   }
 }

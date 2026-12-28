@@ -9,7 +9,7 @@ import { v_flex, h_flex } from "gpui-base";
 import { spaces, panes, focused, run, theme, layout, window, pickFolder, openOverlay, shared, notify } from "herdr";
 import { t, resolveLocale } from "../lib/i18n.js";
 import { readProjectConfig, scriptArgv } from "../lib/config.js";
-import { place, repoOf } from "../lib/git.js";
+import { git, place, repoOf } from "../lib/git.js";
 import { savedProjects, addProject, projectKey, projectName, checkouts } from "../lib/projects.js";
 import { githubOwner, githubAvatar } from "../lib/os.js";
 import { icon, stop, dot, worst, find } from "../lib/ui.js";
@@ -91,12 +91,19 @@ export class Sidebar {
         const all = panes();
         for (const s of spaces()) {
           const at = place(s, all);
-          if (!at) continue;
+          if (!at || at.endsWith(" (deleted)")) continue;
           if (this.repo[s.id]?.at !== at) {
             const r = await repoOf(at, s.machine);
-            this.repo[s.id] = r ? { at, ...r } : { at, main: at, top: at, name: at.split("/").pop() || at };
+            if (r) {
+              this.repo[s.id] = { at, ...r };
+            } else {
+              // Skip folders that no longer exist (e.g. a deleted worktree).
+              const probe = await git(at, ["--version"], s.machine);
+              if (probe.failed) continue;
+              this.repo[s.id] = { at, main: at, top: at, name: at.split("/").pop() || at };
+            }
           }
-          addProject(this.repo[s.id].main, s.machine ?? null);
+          if (this.repo[s.id]) addProject(this.repo[s.id].main, s.machine ?? null);
         }
         // Every project's checkouts, and its GitHub avatar once.
         for (const p of savedProjects()) {

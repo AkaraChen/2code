@@ -4,7 +4,9 @@ import { spaces, panes, focused, exec } from "herdr";
 export const READ = ["--no-optional-locks", "-c", "core.fsmonitor=false"];
 
 export async function git(cwd, args, on, timeout) {
-  const r = await exec("git", args, { cwd, on, ...(timeout ? { timeout } : {}) });
+  let r;
+  try { r = await exec("git", args, { cwd, on, ...(timeout ? { timeout } : {}) }); }
+  catch (e) { return { ok: false, out: "", err: String(e?.message ?? e), failed: true }; }
   return { ok: r.code === 0, out: (r.stdout ?? "").trim(), err: (r.stderr || r.stdout || "").trim() };
 }
 

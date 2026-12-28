@@ -177,7 +177,8 @@ Left to right:
   terminal in `panes()` (`cx.sleep(100)`, up to 6s) and type each line with
   `hc send`.
 - A popup's tasks end when it closes: menus draw nothing while their action
-  runs and close after.
+  runs and close after, and overlays defer their `init` via `cx.timer.after(0)`
+  so host calls from a dialog opened by a closing popup belong to the dialog.
 - Herdr's own Remove worktree needs an open space (without one it closes the
   focused space), so Delete worktree removes the worktree itself.
 - `overflow_y_scrollbar()` wraps its element and leaves `absolute().inset_0()` on the
